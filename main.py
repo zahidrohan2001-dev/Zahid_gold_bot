@@ -144,4 +144,4 @@ def automatic_signals():
         time.sleep(60)
 
 
-class Handler(BaseHTTPRequestHandler
+class Handler(BaseHTTPRequestHandler):
