@@ -18,22 +18,28 @@ def send_message(chat_id, message):
         json={"chat_id": chat_id, "text": message},
         timeout=20
     )
-
 def get_price():
-    url = "https://query1.finance.yahoo.com/v8/finance/chart/Gc=f"
-    params = {"range": "1d", "interval": "1m"}
+    url = "https://query1.finance.yahoo.com/v8/finance/chart/GC=F"
+    params = {"range": "3mo", "interval": "1d"}
     headers = {"User-Agent": "Mozilla/5.0"}
 
-    r = requests.get(url, params=params, headers=headers, timeout=20)
-    r.raise_for_status()
+    response = requests.get(url, params=params, headers=headers, timeout=20)
+    response.raise_for_status()
 
-    data = r.json()["chart"]["result"][0]
-    prices = [
-        x for x in data["indicators"]["quote"][0]["close"]
-        if x is not None
-    ]
+    data = response.json()
+    result = data.get("chart", {}).get("result")
+
+    if not result:
+        raise ValueError("د سرو زرو معلومات ترلاسه نه شول")
+
+    quote = result[0]["indicators"]["quote"][0]
+    prices = [x for x in quote.get("close", []) if x is not None]
+
+    if not prices:
+        raise ValueError("د بیې معلومات نشته")
 
     return prices
+
 
 def ema(values, period):
     k = 2 / (period + 1)
