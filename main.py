@@ -20,7 +20,7 @@ def send_message(chat_id, message):
     )
 
 def get_price():
-    url = "https://query1.finance.yahoo.com/v8/finance/chart/XAUUSD=X"
+    url = "https://query1.finance.yahoo.com/v8/finance/chart/Gc=f"
     params = {"range": "1d", "interval": "1m"}
     headers = {"User-Agent": "Mozilla/5.0"}
 
