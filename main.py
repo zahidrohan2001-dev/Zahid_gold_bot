@@ -22,7 +22,7 @@ def send_message(chat_id, message):
 
 def get_price(interval):
     ranges = {
-        "1m": "1d",
+        "1m": "7d",
         "5m": "5d"
     }
 
