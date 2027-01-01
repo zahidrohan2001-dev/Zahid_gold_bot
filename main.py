@@ -23,7 +23,7 @@ def send_message(chat_id, message):
 def get_price(interval):
     ranges = {
         "1m": "7d",
-        "5m": "5d"
+        "5m": "10d"
     }
 
     url = "https://query1.finance.yahoo.com/v8/finance/chart/GC=F"
