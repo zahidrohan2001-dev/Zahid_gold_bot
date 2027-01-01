@@ -5,11 +5,10 @@ import requests
 from http.server import HTTPServer, BaseHTTPRequestHandler
 
 BOT_TOKEN = os.getenv("BOT_TOKEN")
+API = f"https://api.telegram.org/bot{BOT_TOKEN}"
 
 if not BOT_TOKEN:
     raise ValueError("BOT_TOKEN is missing")
-
-API = f"https://api.telegram.org/bot{BOT_TOKEN}"
 
 
 def send_message(chat_id, message):
@@ -21,37 +20,29 @@ def send_message(chat_id, message):
 
 
 def get_price(interval):
-    ranges = {
-        "1m": "7d",
-        "5m": "10d"
-    }
+    ranges = {"1m": "7d", "5m": "10d"}
 
     url = "https://query1.finance.yahoo.com/v8/finance/chart/GC=F"
 
     response = requests.get(
         url,
-        params={"range": ranges[interval], "interval": interval},
+        params={
+            "range": ranges[interval],
+            "interval": interval
+        },
         headers={"User-Agent": "Mozilla/5.0"},
         timeout=20
     )
-
     response.raise_for_status()
 
-    data = response.json()
-    result = data.get("chart", {}).get("result")
-
-    if not result:
-        raise ValueError("د بازار معلومات نشته")
-
-    quote = result[0]["indicators"]["quote"][0]
-
+    result = response.json()["chart"]["result"][0]
     prices = [
-        float(x) for x in (quote.get("close") or [])
+        float(x) for x in result["indicators"]["quote"][0]["close"]
         if x is not None
     ]
 
-    if len(prices) < 30:
-        raise ValueError("د معلوماتو شمېر کافي نه دی")
+    if len(prices) < 50:
+        raise ValueError("د بازار معلومات کافي نه دي")
 
     return prices
 
@@ -66,38 +57,46 @@ def ema(values, period):
     return result
 
 
-def get_signal(interval):
+def analyze(interval):
     prices = get_price(interval)
-
     fast = ema(prices[-50:], 9)
     slow = ema(prices[-50:], 21)
-    price = prices[-1]
 
     if fast > slow:
-        signal = "BUY 🟢"
-        stop_loss = price * 0.998
-        take_profit = price * 1.004
+        return "BUY", prices[-1]
 
-    elif fast < slow:
-        signal = "SELL 🔴"
-        stop_loss = price * 1.002
-        take_profit = price * 0.996
+    if fast < slow:
+        return "SELL", prices[-1]
 
+    return "WAIT", prices[-1]
+
+
+def get_signal():
+    signal5, price5 = analyze("5m")
+    signal1, price1 = analyze("1m")
+
+    if signal1 == signal5 and signal1 != "WAIT":
+        signal = signal1
+        if signal == "BUY":
+            sl = price1 * 0.998
+            tp = price1 * 1.004
+        else:
+            sl = price1 * 1.002
+            tp = price1 * 0.996
     else:
-        signal = "WAIT 🟡"
-        stop_loss = price
-        take_profit = price
+        signal = "WAIT"
+        sl = price1
+        tp = price1
 
     return (
-        f"🥇 GOLD XAUUSD\n\n"
-        f"Timeframe: {interval}\n"
-        f"Signal: {signal}\n"
-        f"Entry: {price:.2f}\n"
-        f"Stop Loss: {stop_loss:.2f}\n"
-        f"Take Profit: {take_profit:.2f}\n"
-        f"EMA 9: {fast:.2f}\n"
-        f"EMA 21: {slow:.2f}\n\n"
-        "دا تخنیکي اټکل دی، د ګټې ضمانت نه لري."
+        "🥇 ZAHID GOLD BOT\n\n"
+        f"1 Minute: {signal1}\n"
+        f"5 Minutes: {signal5}\n\n"
+        f"Final Signal: {signal}\n"
+        f"Entry: {price1:.2f}\n"
+        f"Stop Loss: {sl:.2f}\n"
+        f"Take Profit: {tp:.2f}\n\n"
+        "⚠️ تخنیکي اټکل دی، د ګټې ضمانت نه لري."
     )
 
 
@@ -111,14 +110,10 @@ def telegram_loop():
                 params={"offset": offset, "timeout": 25},
                 timeout=35
             )
-
             response.raise_for_status()
 
-            updates = response.json()
-
-            for update in updates.get("result", []):
+            for update in response.json().get("result", []):
                 offset = update["update_id"] + 1
-
                 msg = update.get("message", {})
                 chat_id = msg.get("chat", {}).get("id")
                 command = msg.get("text", "").strip()
@@ -129,20 +124,14 @@ def telegram_loop():
                 if command == "/start":
                     send_message(
                         chat_id,
-                        "سلام! د Zahid Gold Bot ته ښه راغلاست.\n\n"
-                        "/signal1 د یوې دقیقې سیګنال\n"
-                        "/signal5 د پنځو دقیقو سیګنال"
+                        "سلام! Zahid Gold Bot ته ښه راغلاست.\n\n"
+                        "/signal1 د ګډ تحلیل سیګنال\n"
+                        "/signal5 د ګډ تحلیل سیګنال"
                     )
 
-                elif command == "/signal1":
+                elif command in ["/signal1", "/signal5"]:
                     try:
-                        send_message(chat_id, get_signal("1m"))
-                    except Exception as e:
-                        send_message(chat_id, f"ستونزه: {e}")
-
-                elif command == "/signal5":
-                    try:
-                        send_message(chat_id, get_signal("5m"))
+                        send_message(chat_id, get_signal())
                     except Exception as e:
                         send_message(chat_id, f"ستونزه: {e}")
 
